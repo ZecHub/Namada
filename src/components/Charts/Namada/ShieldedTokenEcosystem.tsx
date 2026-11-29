@@ -7,6 +7,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "../../UI/shadcn/card";
 
 import { useResponsiveFontSize } from "../../hooks/useResponsiveFontSize";
+import { useChartTabActive } from "../Tabs";
 import { useNamadaSupply } from "../../hooks/useNamadaSupply";
 import LoadingError from "../LoadingError";
 import { FlattenedTokenData } from "../../lib/chart/types";
@@ -40,7 +41,8 @@ type ShieldedTokenEcosystemProps = {
 export default function ShieldedTokenEcosystem(
   props: ShieldedTokenEcosystemProps
 ) {
-  const { data: rawData, loading, error, retry } = useNamadaSupply();
+  const isActive = useChartTabActive();
+  const { data: rawData, loading, error, retry } = useNamadaSupply(isActive);
   const tokenIds = [...new Set(
     rawData.flatMap((entry) => entry.Total_Supply.map((token) => token.id)),
   )];
