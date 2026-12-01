@@ -15,6 +15,7 @@ import { safeHttpsUrl } from "../lib/safe-url";
 import { normalizeSupplyData } from "../lib/supply-normalization";
 import { fetchJson, useIndependentSources } from "../lib/source-loader";
 import ProposalStatusBadge from "../components/ProposalStatusBadge";
+import { classifyProposalStatus } from "../lib/proposal-status";
 import {
   fetchCurrentGovernance,
   NAMADA_INDEXER_BASE_URL,
@@ -466,6 +467,9 @@ function PaginatedGovernanceProposals() {
       : "loading";
   const [page, setPage] = useState(1);
   const [expandedId, setExpandedId] = useState<number | null>(null);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [typeFilter, setTypeFilter] = useState("all");
   const pageSize = 10;
 
   const hasGovernanceFailures = Object.values(states).some(
@@ -495,8 +499,50 @@ function PaginatedGovernanceProposals() {
     }
   }, [conflicts]);
 
-  const pageCount = Math.max(1, Math.ceil(proposals.length / pageSize));
-  const visible = proposals.slice((page - 1) * pageSize, page * pageSize);
+  const proposalTypes = useMemo(
+    () => [...new Set(proposals.map((proposal) => proposal.Type).filter((type): type is string => Boolean(type)))].sort(),
+    [proposals],
+  );
+  const filteredProposals = useMemo(() => {
+    const needle = search.trim().toLocaleLowerCase();
+    return proposals.filter((proposal) => {
+      const matchesSearch = !needle || [
+        proposal.id,
+        proposal.Content?.title,
+        proposal.Author,
+      ].some((value) => String(value ?? "").toLocaleLowerCase().includes(needle));
+      const matchesStatus =
+        statusFilter === "all" ||
+        classifyProposalStatus(proposal.Status).category === statusFilter;
+      const matchesType = typeFilter === "all" || proposal.Type === typeFilter;
+      return matchesSearch && matchesStatus && matchesType;
+    });
+  }, [proposals, search, statusFilter, typeFilter]);
+  useEffect(() => {
+    setPage(1);
+  }, [search, statusFilter, typeFilter]);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const proposalParam = new URLSearchParams(window.location.search).get("proposal");
+    const proposalId = proposalParam ? Number(proposalParam) : NaN;
+    if (!Number.isSafeInteger(proposalId)) return;
+    const matchingIndex = filteredProposals.findIndex((proposal) => proposal.id === proposalId);
+    if (matchingIndex >= 0) {
+      setPage(Math.floor(matchingIndex / pageSize) + 1);
+      setExpandedId(proposalId);
+    }
+  }, [filteredProposals]);
+  const pageCount = Math.max(1, Math.ceil(filteredProposals.length / pageSize));
+  const visible = filteredProposals.slice((page - 1) * pageSize, page * pageSize);
+  const toggleProposal = (id: number) => {
+    const nextId = expandedId === id ? null : id;
+    setExpandedId(nextId);
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    if (nextId === null) url.searchParams.delete("proposal");
+    else url.searchParams.set("proposal", String(nextId));
+    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+  };
   const epoch =
     liveSnapshot?.Last_committed_epoch ??
     Math.max(
@@ -519,12 +565,42 @@ function PaginatedGovernanceProposals() {
         <b>{epoch || "Loading…"}</b>
         <small>{sourceLabel}</small>
       </div>
+      <div className="proposal-filters">
+        <label>
+          Search proposals
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="ID, title, or author"
+          />
+        </label>
+        <label>
+          Status
+          <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+            <option value="all">All statuses</option>
+            <option value="active">Active</option>
+            <option value="pending">Pending</option>
+            <option value="completed">Completed</option>
+            <option value="rejected">Rejected</option>
+            <option value="unknown">Unknown</option>
+          </select>
+        </label>
+        <label>
+          Type
+          <select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)}>
+            <option value="all">All types</option>
+            {proposalTypes.map((type) => <option key={type} value={type}>{type}</option>)}
+          </select>
+        </label>
+      </div>
       <div className="proposals-table-wrap">
         <table className="proposals-table">
           <thead>
             <tr>
               <th>#</th>
               <th>ID</th>
+              <th>Title</th>
               <th>Type</th>
               <th>Author</th>
               <th>Start epoch</th>
@@ -541,17 +617,11 @@ function PaginatedGovernanceProposals() {
                   className={`proposal-table-row${expandedId === proposal.id ? " is-expanded" : ""}`}
                   tabIndex={0}
                   aria-expanded={expandedId === proposal.id}
-                  onClick={() =>
-                    setExpandedId((current) =>
-                      current === proposal.id ? null : proposal.id,
-                    )
-                  }
+                  onClick={() => toggleProposal(proposal.id)}
                   onKeyDown={(event) => {
                     if (event.key === "Enter" || event.key === " ") {
                       event.preventDefault();
-                      setExpandedId((current) =>
-                        current === proposal.id ? null : proposal.id,
-                      );
+                      toggleProposal(proposal.id);
                     }
                   }}
                 >
@@ -559,6 +629,7 @@ function PaginatedGovernanceProposals() {
                 <td>
                   <b>{proposal.id}</b>
                 </td>
+                <td>{proposal.Content?.title || "—"}</td>
                 <td>{proposal.Type}</td>
                 <td>
                   <code>{proposal.Author}</code>
@@ -570,7 +641,7 @@ function PaginatedGovernanceProposals() {
                 </tr>
                 {expandedId === proposal.id && (
                   <tr className="proposal-details-row">
-                    <td colSpan={8}>
+                    <td colSpan={9}>
                       <article className="proposal-details">
                         <div className="proposal-details-heading">
                           <div>
@@ -614,15 +685,18 @@ function PaginatedGovernanceProposals() {
             ))}
           </tbody>
         </table>
-        {!visible.length && (
+        {governanceSource !== "loading" && filteredProposals.length === 0 && (
+          <p className="participation-empty">No proposals match these filters.</p>
+        )}
+        {governanceSource === "loading" && !visible.length && !hasGovernanceFailures && (
           <p className="dashboard-loading">Loading proposal data…</p>
         )}
       </div>
-      {proposals.length > pageSize && (
+      {filteredProposals.length > pageSize && (
         <div className="pagination" aria-label="Proposal pagination">
           <span>
             Showing {(page - 1) * pageSize + 1}–
-            {Math.min(page * pageSize, proposals.length)} of {proposals.length}
+            {Math.min(page * pageSize, filteredProposals.length)} of {filteredProposals.length}
           </span>
           <div>
             <button

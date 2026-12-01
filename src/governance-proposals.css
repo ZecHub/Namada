@@ -18,6 +18,41 @@
     font-weight: 700
 }
 
+.proposal-filters {
+    display: grid;
+    grid-template-columns: minmax(220px, 2fr) repeat(2, minmax(145px, 1fr));
+    gap: 12px;
+    margin: 0 0 16px
+}
+
+.proposal-filters label {
+    display: grid;
+    gap: 6px;
+    color: #aebbd0;
+    font: 10px 'DM Mono';
+    letter-spacing: .05em;
+    text-transform: uppercase
+}
+
+.proposal-filters input,
+.proposal-filters select {
+    min-width: 0;
+    width: 100%;
+    min-height: 42px;
+    border: 1px solid #40516a;
+    border-radius: 6px;
+    background: #1e2a3a;
+    color: #f6f8fb;
+    padding: 0 12px;
+    font: 13px 'DM Sans'
+}
+
+.proposal-filters input:focus-visible,
+.proposal-filters select:focus-visible {
+    outline: 2px solid #d8f36b;
+    outline-offset: 2px
+}
+
 .proposals-table-wrap {
     overflow-x: auto;
     border: 1px solid #344256;
@@ -154,6 +189,14 @@
     .epoch-banner {
         font-size: 16px;
         padding: 18px
+    }
+
+    .proposal-filters {
+        grid-template-columns: 1fr 1fr
+    }
+
+    .proposal-filters label:first-child {
+        grid-column: 1 / -1
     }
 
     .proposals-table th,
