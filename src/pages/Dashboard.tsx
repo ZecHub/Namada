@@ -13,7 +13,11 @@ import useExportDashboardAsPNG from "../components/hooks/useExportDashboardAsPNG
 import { getLastUpdatedDate } from "../components/lib/chart/helpers";
 import { safeHttpsUrl } from "../lib/safe-url";
 import { normalizeSupplyData } from "../lib/supply-normalization";
-import { fetchJson, useIndependentSources } from "../lib/source-loader";
+import {
+  fetchJson,
+  useIndependentSources,
+  type SourceStatus,
+} from "../lib/source-loader";
 import ProposalStatusBadge from "../components/ProposalStatusBadge";
 import {
   fetchCurrentGovernance,
@@ -105,15 +109,29 @@ function formatParameter(value: unknown, key: string) {
 function ParameterCard({
   title,
   values,
+  status,
 }: {
   title: string;
   values?: Record<string, unknown>;
+  status: SourceStatus;
 }) {
   if (!values)
     return (
       <div className="parameter-card">
         <h3>{title}</h3>
-        <p className="dashboard-loading">Loading…</p>
+        {status === "loading" ? (
+          <p className="dashboard-loading">Loading…</p>
+        ) : (
+          <p className="participation-empty">
+            {status === "error"
+              ? "Unavailable"
+              : status === "empty"
+                ? "No data returned"
+                : status === "stale"
+                  ? "No saved value available"
+                  : "No data available"}
+          </p>
+        )}
       </div>
     );
   const entries = Object.entries(values).filter(
@@ -162,22 +180,30 @@ function ProtocolParameters() {
         <ParameterCard
           title="Governance Parameters"
           values={data?.Governance_Parameters?.[0]}
+          status={states.protocol.status}
         />
         <ParameterCard
           title="Public Goods Funding"
           values={data?.Public_Goods_Funding_Parameters?.[0]}
+          status={states.protocol.status}
         />
-        <ParameterCard title="Protocol Parameters" values={protocol} />
+        <ParameterCard
+          title="Protocol Parameters"
+          values={protocol}
+          status={states.protocol.status}
+        />
         <ParameterCard
           title="Proof of Stake"
           values={
             data?.Proof_Of_Stake_Parameters?.[0] ??
             data?.Proof_Of_Stake_Parmeters?.[0]
           }
+          status={states.protocol.status}
         />
         <ParameterCard
           title="IBC Parameters"
           values={data?.IBC_Parameters?.[0]}
+          status={states.protocol.status}
         />
       </div>
       <div className="parameter-details-grid">
