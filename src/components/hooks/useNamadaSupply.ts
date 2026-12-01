@@ -3,7 +3,7 @@ import { DATA_URL } from "../lib/chart/data-url";
 import { getNamadaSupply } from "../lib/chart/helpers";
 import type { NamadaRawData } from "../lib/chart/types";
 
-export function useNamadaSupply() {
+export function useNamadaSupply(active = true) {
   const [data, setData] = useState<NamadaRawData[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -12,6 +12,7 @@ export function useNamadaSupply() {
   const retry = useCallback(() => setAttempt((current) => current + 1), []);
 
   useEffect(() => {
+    if (!active) return;
     const controller = new AbortController();
     setLoading(true);
     setError(null);
@@ -28,7 +29,7 @@ export function useNamadaSupply() {
       });
 
     return () => controller.abort();
-  }, [attempt]);
+  }, [active, attempt]);
 
   return { data, loading, error, retry };
 }

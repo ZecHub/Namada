@@ -59,6 +59,12 @@ the first/last tab. Recharts supply views support arrow-key inspection of data
 points. Rewards and proposal charts expose a concise accessible description.
 Those canvas charts also provide their selected data as screen-reader tables.
 
+## Chart data loading
+
+Chart panels only fetch while their tab is active. Reward and proposal refreshes
+run sequentially and are aborted when the user leaves the tab, avoiding hidden
+panels continuing to poll in the background.
+
 ## Governance proposal statuses
 
 Proposal badges use one shared mapping in `src/lib/proposal-status.ts`.

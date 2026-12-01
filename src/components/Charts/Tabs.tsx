@@ -1,6 +1,20 @@
-import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useId,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { getTabValueForKey } from "../../lib/tab-navigation";
+import { isChartTabActive } from "../../lib/chart-tab-activity";
 import "./Tabs.css";
+
+const ChartTabActivityContext = createContext<boolean | null>(null);
+
+export function useChartTabActive() {
+  return isChartTabActive(useContext(ChartTabActivityContext));
+}
 
 type TabsProps = {
   children: (props: {
@@ -116,15 +130,17 @@ export const TabsContent = ({
 }) => {
   const safeValue = value.replace(/[^a-z0-9_-]/gi, "-");
   return (
-    <div
-      id={`${idPrefix}-panel-${safeValue}`}
-      role="tabpanel"
-      aria-labelledby={`${idPrefix}-tab-${safeValue}`}
-      tabIndex={0}
-      hidden={activeTab !== value}
-      className={activeTab === value ? "block" : "hidden"}
-    >
-      {children}
-    </div>
+    <ChartTabActivityContext.Provider value={activeTab === value}>
+      <div
+        id={`${idPrefix}-panel-${safeValue}`}
+        role="tabpanel"
+        aria-labelledby={`${idPrefix}-tab-${safeValue}`}
+        tabIndex={0}
+        hidden={activeTab !== value}
+        className={activeTab === value ? "block" : "hidden"}
+      >
+        {children}
+      </div>
+    </ChartTabActivityContext.Provider>
   );
 };
