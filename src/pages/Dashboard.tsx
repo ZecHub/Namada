@@ -370,6 +370,9 @@ function MarketMetrics() {
   const namada = latest?.Total_Supply.find((token) => token.id === "Namada");
   const totalSupply = namada ? Number(namada.totalSupply) : 0;
   const usd = price?.namada?.usd;
+  const btc = price?.namada?.btc;
+  const isPriceLoading = states.price.status === "loading";
+  const isSupplyLoading = states.supply.status === "loading";
   const hasFailures = [states.price, states.supply].some(
     (state) => state.status === "error" || state.status === "stale",
   );
@@ -401,11 +404,11 @@ function MarketMetrics() {
         <div>
           <span>Market cap</span>
           <b>
-            {usd && totalSupply
+            {typeof usd === "number" && Number.isFinite(usd) && totalSupply > 0
               ? `$${(usd * totalSupply).toLocaleString(undefined, { maximumFractionDigits: 0 })}`
-              : states.price.status === "error" || states.supply.status === "error"
-                ? "Unavailable"
-                : "Loading…"}
+              : isPriceLoading || isSupplyLoading
+                ? "Loading…"
+                : "Unavailable"}
           </b>
         </div>
         <div>
@@ -413,29 +416,29 @@ function MarketMetrics() {
           <b>
             {totalSupply
               ? `${totalSupply.toLocaleString(undefined, { maximumFractionDigits: 0 })} NAM`
-              : states.supply.status === "error"
-                ? "Unavailable"
-                : "Loading…"}
+              : isSupplyLoading
+                ? "Loading…"
+                : "Unavailable"}
           </b>
         </div>
         <div>
           <span>Market price (USD)</span>
           <b>
-            {usd
+            {typeof usd === "number" && Number.isFinite(usd)
               ? `$${usd.toFixed(6)}`
-              : states.price.status === "error"
-                ? "Unavailable"
-                : "—"}
+              : isPriceLoading
+                ? "Loading…"
+                : "Unavailable"}
           </b>
         </div>
         <div>
           <span>Market price (BTC)</span>
           <b>
-            {price?.namada?.btc
-              ? price.namada.btc.toFixed(10)
-              : states.price.status === "error"
-                ? "Unavailable"
-                : "—"}
+            {typeof btc === "number" && Number.isFinite(btc)
+              ? btc.toFixed(10)
+              : isPriceLoading
+                ? "Loading…"
+                : "Unavailable"}
           </b>
         </div>
       </div>
@@ -641,7 +644,7 @@ function PaginatedGovernanceProposals() {
             ))}
           </tbody>
         </table>
-        {!visible.length && (
+        {!visible.length && governanceSource === "loading" && !hasGovernanceFailures && (
           <p className="dashboard-loading">Loading proposal data…</p>
         )}
       </div>
