@@ -176,6 +176,7 @@ function ProtocolParameters() {
       </div>
       <div className="parameters-grid">
         {states.protocol.status === "error" && <p className="dashboard-error" role="status">Protocol parameters are unavailable. <button type="button" onClick={() => void retry("protocol")}>Retry</button></p>}
+        {states.protocol.status === "stale" && <p className="dashboard-error" role="status">Showing saved protocol parameters; the latest refresh failed. <button type="button" onClick={() => void retry("protocol")}>Retry</button></p>}
         {states.protocol.status === "empty" && <p className="participation-empty">No protocol parameters were returned.</p>}
         <ParameterCard
           title="Governance Parameters"
@@ -678,6 +679,7 @@ function PaginatedGovernanceProposals() {
 function ValidatorTable() {
   const { states, retry } = useIndependentSources(validatorLoaders);
   const validators = states.validators.data ?? [];
+  const validatorStatus = states.validators.status;
   const [expanded, setExpanded] = useState<string | null>(null);
   return (
     <section className="validator-directory section-wrap">
@@ -692,8 +694,9 @@ function ValidatorTable() {
         </span>
       </div>
       <div className="validator-table-wrap">
-        {states.validators.status === "error" && <p className="dashboard-error" role="status">Validator data is unavailable. <button type="button" onClick={() => void retry("validators")}>Retry</button></p>}
-        {states.validators.status === "empty" && <p className="participation-empty">No validators were returned.</p>}
+        {validatorStatus === "error" && <p className="dashboard-error" role="status">Validator data is unavailable. <button type="button" onClick={() => void retry("validators")}>Retry</button></p>}
+        {validatorStatus === "stale" && <p className="dashboard-error" role="status">Showing saved validator data; the latest refresh failed. <button type="button" onClick={() => void retry("validators")}>Retry</button></p>}
+        {validatorStatus === "empty" && <p className="participation-empty">No validators were returned.</p>}
         <table className="validator-table">
           <thead>
             <tr>
@@ -858,7 +861,7 @@ function ValidatorTable() {
             })}
           </tbody>
         </table>
-        {!validators.length && (
+        {validatorStatus === "loading" && !validators.length && (
           <p className="dashboard-loading">Loading validator data…</p>
         )}
       </div>
