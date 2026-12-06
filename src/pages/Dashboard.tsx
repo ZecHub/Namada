@@ -1,4 +1,11 @@
-import { Fragment, useEffect, useMemo, useState } from "react";
+import {
+  Fragment,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
 import {
   ArrowUpRight,
   CheckCircle2,
@@ -13,7 +20,11 @@ import useExportDashboardAsPNG from "../components/hooks/useExportDashboardAsPNG
 import { getLastUpdatedDate } from "../components/lib/chart/helpers";
 import { safeHttpsUrl } from "../lib/safe-url";
 import { normalizeSupplyData } from "../lib/supply-normalization";
-import { fetchJson, useIndependentSources } from "../lib/source-loader";
+import {
+  fetchJson,
+  useIndependentSources,
+  type SourceStatus,
+} from "../lib/source-loader";
 import ProposalStatusBadge from "../components/ProposalStatusBadge";
 import { classifyProposalStatus } from "../lib/proposal-status";
 import {
@@ -22,6 +33,7 @@ import {
   reconcileProposals,
   type ProposalSnapshot,
 } from "../lib/proposal-reconciliation";
+import { getTabValueForKey } from "../lib/tab-navigation";
 
 type Validator = {
   Name?: string;
@@ -106,15 +118,29 @@ function formatParameter(value: unknown, key: string) {
 function ParameterCard({
   title,
   values,
+  status,
 }: {
   title: string;
   values?: Record<string, unknown>;
+  status: SourceStatus;
 }) {
   if (!values)
     return (
       <div className="parameter-card">
         <h3>{title}</h3>
-        <p className="dashboard-loading">Loading…</p>
+        {status === "loading" ? (
+          <p className="dashboard-loading">Loading…</p>
+        ) : (
+          <p className="participation-empty">
+            {status === "error"
+              ? "Unavailable"
+              : status === "empty"
+                ? "No data returned"
+                : status === "stale"
+                  ? "No saved value available"
+                  : "No data available"}
+          </p>
+        )}
       </div>
     );
   const entries = Object.entries(values).filter(
@@ -159,26 +185,35 @@ function ProtocolParameters() {
       </div>
       <div className="parameters-grid">
         {states.protocol.status === "error" && <p className="dashboard-error" role="status">Protocol parameters are unavailable. <button type="button" onClick={() => void retry("protocol")}>Retry</button></p>}
+        {states.protocol.status === "stale" && <p className="dashboard-error" role="status">Showing saved protocol parameters; the latest refresh failed. <button type="button" onClick={() => void retry("protocol")}>Retry</button></p>}
         {states.protocol.status === "empty" && <p className="participation-empty">No protocol parameters were returned.</p>}
         <ParameterCard
           title="Governance Parameters"
           values={data?.Governance_Parameters?.[0]}
+          status={states.protocol.status}
         />
         <ParameterCard
           title="Public Goods Funding"
           values={data?.Public_Goods_Funding_Parameters?.[0]}
+          status={states.protocol.status}
         />
-        <ParameterCard title="Protocol Parameters" values={protocol} />
+        <ParameterCard
+          title="Protocol Parameters"
+          values={protocol}
+          status={states.protocol.status}
+        />
         <ParameterCard
           title="Proof of Stake"
           values={
             data?.Proof_Of_Stake_Parameters?.[0] ??
             data?.Proof_Of_Stake_Parmeters?.[0]
           }
+          status={states.protocol.status}
         />
         <ParameterCard
           title="IBC Parameters"
           values={data?.IBC_Parameters?.[0]}
+          status={states.protocol.status}
         />
       </div>
       <div className="parameter-details-grid">
@@ -344,6 +379,9 @@ function MarketMetrics() {
   const namada = latest?.Total_Supply.find((token) => token.id === "Namada");
   const totalSupply = namada ? Number(namada.totalSupply) : 0;
   const usd = price?.namada?.usd;
+  const btc = price?.namada?.btc;
+  const isPriceLoading = states.price.status === "loading";
+  const isSupplyLoading = states.supply.status === "loading";
   const hasFailures = [states.price, states.supply].some(
     (state) => state.status === "error" || state.status === "stale",
   );
@@ -375,11 +413,11 @@ function MarketMetrics() {
         <div>
           <span>Market cap</span>
           <b>
-            {usd && totalSupply
+            {typeof usd === "number" && Number.isFinite(usd) && totalSupply > 0
               ? `$${(usd * totalSupply).toLocaleString(undefined, { maximumFractionDigits: 0 })}`
-              : states.price.status === "error" || states.supply.status === "error"
-                ? "Unavailable"
-                : "Loading…"}
+              : isPriceLoading || isSupplyLoading
+                ? "Loading…"
+                : "Unavailable"}
           </b>
         </div>
         <div>
@@ -387,29 +425,29 @@ function MarketMetrics() {
           <b>
             {totalSupply
               ? `${totalSupply.toLocaleString(undefined, { maximumFractionDigits: 0 })} NAM`
-              : states.supply.status === "error"
-                ? "Unavailable"
-                : "Loading…"}
+              : isSupplyLoading
+                ? "Loading…"
+                : "Unavailable"}
           </b>
         </div>
         <div>
           <span>Market price (USD)</span>
           <b>
-            {usd
+            {typeof usd === "number" && Number.isFinite(usd)
               ? `$${usd.toFixed(6)}`
-              : states.price.status === "error"
-                ? "Unavailable"
-                : "—"}
+              : isPriceLoading
+                ? "Loading…"
+                : "Unavailable"}
           </b>
         </div>
         <div>
           <span>Market price (BTC)</span>
           <b>
-            {price?.namada?.btc
-              ? price.namada.btc.toFixed(10)
-              : states.price.status === "error"
-                ? "Unavailable"
-                : "—"}
+            {typeof btc === "number" && Number.isFinite(btc)
+              ? btc.toFixed(10)
+              : isPriceLoading
+                ? "Loading…"
+                : "Unavailable"}
           </b>
         </div>
       </div>
@@ -685,10 +723,7 @@ function PaginatedGovernanceProposals() {
             ))}
           </tbody>
         </table>
-        {governanceSource !== "loading" && filteredProposals.length === 0 && (
-          <p className="participation-empty">No proposals match these filters.</p>
-        )}
-        {governanceSource === "loading" && !visible.length && !hasGovernanceFailures && (
+        {!visible.length && governanceSource === "loading" && !hasGovernanceFailures && (
           <p className="dashboard-loading">Loading proposal data…</p>
         )}
       </div>
@@ -726,6 +761,7 @@ function PaginatedGovernanceProposals() {
 function ValidatorTable() {
   const { states, retry } = useIndependentSources(validatorLoaders);
   const validators = states.validators.data ?? [];
+  const validatorStatus = states.validators.status;
   const [expanded, setExpanded] = useState<string | null>(null);
   return (
     <section className="validator-directory section-wrap">
@@ -740,8 +776,9 @@ function ValidatorTable() {
         </span>
       </div>
       <div className="validator-table-wrap">
-        {states.validators.status === "error" && <p className="dashboard-error" role="status">Validator data is unavailable. <button type="button" onClick={() => void retry("validators")}>Retry</button></p>}
-        {states.validators.status === "empty" && <p className="participation-empty">No validators were returned.</p>}
+        {validatorStatus === "error" && <p className="dashboard-error" role="status">Validator data is unavailable. <button type="button" onClick={() => void retry("validators")}>Retry</button></p>}
+        {validatorStatus === "stale" && <p className="dashboard-error" role="status">Showing saved validator data; the latest refresh failed. <button type="button" onClick={() => void retry("validators")}>Retry</button></p>}
+        {validatorStatus === "empty" && <p className="participation-empty">No validators were returned.</p>}
         <table className="validator-table">
           <thead>
             <tr>
@@ -906,7 +943,7 @@ function ValidatorTable() {
             })}
           </tbody>
         </table>
-        {!validators.length && (
+        {validatorStatus === "loading" && !validators.length && (
           <p className="dashboard-loading">Loading validator data…</p>
         )}
       </div>
@@ -917,12 +954,27 @@ function ValidatorTable() {
 export default function Dashboard() {
   const [activeTab, setActiveTab] = useState("parameters");
   const [menuOpen, setMenuOpen] = useState(false);
+  const tabButtons = useRef(new Map<string, HTMLButtonElement>());
   const tabs = [
     { id: "parameters", label: "Protocol Parameters" },
     { id: "proposals", label: "Governance Proposals" },
     { id: "validator", label: "Validator" },
     { id: "charts", label: "Charts" },
   ];
+  const handleTabKeyDown = (
+    event: KeyboardEvent<HTMLButtonElement>,
+    value: string,
+  ) => {
+    const nextValue = getTabValueForKey(
+      value,
+      tabs.map((tab) => tab.id),
+      event.key,
+    );
+    if (!nextValue) return;
+    event.preventDefault();
+    setActiveTab(nextValue);
+    tabButtons.current.get(nextValue)?.focus();
+  };
   return (
     <div className="dashboard-page">
       <header className="site-header dashboard-header">
@@ -982,23 +1034,56 @@ export default function Dashboard() {
           </p>
         </div>
         <div className="dashboard-view" data-view={activeTab}>
-          <nav className="dashboard-tabs" aria-label="Dashboard sections">
+          <nav
+            className="dashboard-tabs"
+            role="tablist"
+            aria-label="Dashboard sections"
+            aria-orientation="horizontal"
+          >
             {tabs.map((tab) => (
               <button
                 key={tab.id}
+                ref={(element) => {
+                  if (element) tabButtons.current.set(tab.id, element);
+                  else tabButtons.current.delete(tab.id);
+                }}
+                id={`dashboard-tab-${tab.id}`}
+                type="button"
+                role="tab"
                 className={activeTab === tab.id ? "active" : ""}
                 onClick={() => setActiveTab(tab.id)}
                 aria-selected={activeTab === tab.id}
-                role="tab"
+                aria-controls={`dashboard-panel-${tab.id}`}
+                tabIndex={activeTab === tab.id ? 0 : -1}
+                onKeyDown={(event) => handleTabKeyDown(event, tab.id)}
               >
                 {tab.label}
               </button>
             ))}
           </nav>
-          {activeTab === "parameters" && <ProtocolParameters />}
-          {activeTab === "proposals" && <PaginatedGovernanceProposals />}
-          {activeTab === "validator" && <ValidatorTable />}
-          {activeTab === "charts" && <SourceChartsWorkspace />}
+          {tabs.map((tab) => (
+            <div
+              key={tab.id}
+              id={`dashboard-panel-${tab.id}`}
+              role="tabpanel"
+              aria-labelledby={`dashboard-tab-${tab.id}`}
+              tabIndex={0}
+              hidden={activeTab !== tab.id}
+            >
+              {activeTab === tab.id && tab.id === "parameters" && (
+                <ProtocolParameters />
+              )}
+              {activeTab === tab.id && tab.id === "proposals" && (
+                <PaginatedGovernanceProposals />
+              )}
+              {activeTab === tab.id && tab.id === "validator" && (
+                <ValidatorTable />
+              )}
+              {activeTab === tab.id && tab.id === "charts" && (
+                <SourceChartsWorkspace />
+              )}
+            </div>
+          ))}
         </div>
       </main>
     </div>
