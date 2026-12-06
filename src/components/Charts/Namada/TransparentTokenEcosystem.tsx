@@ -126,7 +126,16 @@ export default function TransparentTokenEcosystem(
             ) : error ? (
               <LoadingError message={error} onRetry={retry} />
             ) : (
-              <AreaChart data={chartData}>
+              <AreaChart
+                accessibilityLayer
+                title={
+                  props.selectedTokenId === "all"
+                    ? "Namada transparent token supply overview"
+                    : `${props.selectedTokenId} transparent supply history`
+                }
+                desc="Use the left and right arrow keys to inspect transparent supply values by date."
+                data={chartData}
+              >
                 <defs>
                   {activeTokenIds.map((id, index) => (
                     <linearGradient
