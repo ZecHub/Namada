@@ -249,16 +249,28 @@ function ProtocolParameters() {
 
 export function RewardsChart() {
   const [rows, setRows] = useState<RewardPoint[]>([]);
+  const [loadError, setLoadError] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [metric, setMetric] = useState<
     "Staked_Ratio" | "Annual_Staking_Rewards_Ratio" | "Inflation_Rate"
   >("Annual_Staking_Rewards_Ratio");
   const [range, setRange] = useState<"14" | "30" | "90" | "all">("14");
-  useEffect(() => {
+  const loadRewards = useCallback(() => {
+    setLoading(true);
+    setLoadError(false);
     fetch(DATA_URL.namadaRewardUrl)
-      .then((response) => response.json())
-      .then(setRows)
-      .catch(() => setRows([]));
+      .then((response) => {
+        if (!response.ok) throw new Error(`Request failed (${response.status})`);
+        return response.json();
+      })
+      .then((data: RewardPoint[]) => {
+        if (!Array.isArray(data)) throw new Error("Unexpected reward data");
+        setRows(data);
+      })
+      .catch(() => setLoadError(true))
+      .finally(() => setLoading(false));
   }, []);
+  useEffect(() => loadRewards(), [loadRewards]);
   const visible = range === "all" ? rows : rows.slice(-Number(range));
   const value = (row: RewardPoint) => Number(row[metric]) * 100;
   const max = Math.max(...visible.map(value), 1);
@@ -313,7 +325,13 @@ export function RewardsChart() {
           </label>
         </div>
       </div>
-      {visible.length ? (
+      {loadError ? (
+        <p className="dashboard-error" role="status">
+          Staking rewards data is unavailable. <button type="button" onClick={loadRewards}>Retry</button>
+        </p>
+      ) : loading ? (
+        <p className="dashboard-loading" role="status">Loading staking rewards…</p>
+      ) : visible.length ? (
         <>
           <div
             className={`axis-chart reward-axis-chart${range === "all" ? " is-expanded" : ""}`}
