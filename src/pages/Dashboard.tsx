@@ -1,4 +1,11 @@
-import { Fragment, useEffect, useMemo, useState } from "react";
+import {
+  Fragment,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
 import {
   ArrowUpRight,
   CheckCircle2,
@@ -12,14 +19,20 @@ import NamadaChart from "../components/Charts/Namada/NamadaChart";
 import useExportDashboardAsPNG from "../components/hooks/useExportDashboardAsPNG";
 import { safeHttpsUrl } from "../lib/safe-url";
 import { normalizeSupplyData } from "../lib/supply-normalization";
-import { fetchJson, useIndependentSources } from "../lib/source-loader";
+import {
+  fetchJson,
+  useIndependentSources,
+  type SourceStatus,
+} from "../lib/source-loader";
 import ProposalStatusBadge from "../components/ProposalStatusBadge";
+import { classifyProposalStatus } from "../lib/proposal-status";
 import {
   fetchCurrentGovernance,
   NAMADA_INDEXER_BASE_URL,
   reconcileProposals,
   type ProposalSnapshot,
 } from "../lib/proposal-reconciliation";
+import { getTabValueForKey } from "../lib/tab-navigation";
 
 type Validator = {
   Name?: string;
@@ -48,6 +61,39 @@ type RewardPoint = {
   Inflation_Rate: string;
 };
 
+type MarketPrice = {
+  namada?: { usd?: number; btc?: number; usd_market_cap?: number };
+};
+
+function isMarketPrice(value: unknown): value is MarketPrice {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const namada = (value as Record<string, unknown>).namada;
+  if (!namada || typeof namada !== "object" || Array.isArray(namada)) return false;
+  const prices = namada as Record<string, unknown>;
+  return [prices.usd, prices.btc, prices.usd_market_cap].some(
+    (field) => typeof field === "number" && Number.isFinite(field),
+  );
+}
+
+const marketLoaders = {
+  price: (signal: AbortSignal) =>
+    fetchJson<MarketPrice>(
+      "https://api.coingecko.com/api/v3/simple/price?ids=namada&vs_currencies=usd,btc&include_market_cap=true",
+      signal,
+      isMarketPrice,
+    ),
+  supply: async (signal: AbortSignal) => {
+    const data = await fetchJson<unknown[]>(
+      DATA_URL.namadaSupplyUrl,
+      signal,
+      (value): value is unknown[] => Array.isArray(value),
+    );
+    const records = normalizeSupplyData(data).records;
+    if (!records.length) throw new Error("No valid supply records were returned");
+    return records;
+  },
+};
+
 const protocolLoaders = {
   protocol: (signal: AbortSignal) =>
     fetchJson<ProtocolData[]>("/data/protocol_parameters.json", signal, (value): value is ProtocolData[] =>
@@ -71,15 +117,29 @@ function formatParameter(value: unknown, key: string) {
 function ParameterCard({
   title,
   values,
+  status,
 }: {
   title: string;
   values?: Record<string, unknown>;
+  status: SourceStatus;
 }) {
   if (!values)
     return (
       <div className="parameter-card">
         <h3>{title}</h3>
-        <p className="dashboard-loading">Loading…</p>
+        {status === "loading" ? (
+          <p className="dashboard-loading">Loading…</p>
+        ) : (
+          <p className="participation-empty">
+            {status === "error"
+              ? "Unavailable"
+              : status === "empty"
+                ? "No data returned"
+                : status === "stale"
+                  ? "No saved value available"
+                  : "No data available"}
+          </p>
+        )}
       </div>
     );
   const entries = Object.entries(values).filter(
@@ -124,26 +184,35 @@ function ProtocolParameters() {
       </div>
       <div className="parameters-grid">
         {states.protocol.status === "error" && <p className="dashboard-error" role="status">Protocol parameters are unavailable. <button type="button" onClick={() => void retry("protocol")}>Retry</button></p>}
+        {states.protocol.status === "stale" && <p className="dashboard-error" role="status">Showing saved protocol parameters; the latest refresh failed. <button type="button" onClick={() => void retry("protocol")}>Retry</button></p>}
         {states.protocol.status === "empty" && <p className="participation-empty">No protocol parameters were returned.</p>}
         <ParameterCard
           title="Governance Parameters"
           values={data?.Governance_Parameters?.[0]}
+          status={states.protocol.status}
         />
         <ParameterCard
           title="Public Goods Funding"
           values={data?.Public_Goods_Funding_Parameters?.[0]}
+          status={states.protocol.status}
         />
-        <ParameterCard title="Protocol Parameters" values={protocol} />
+        <ParameterCard
+          title="Protocol Parameters"
+          values={protocol}
+          status={states.protocol.status}
+        />
         <ParameterCard
           title="Proof of Stake"
           values={
             data?.Proof_Of_Stake_Parameters?.[0] ??
             data?.Proof_Of_Stake_Parmeters?.[0]
           }
+          status={states.protocol.status}
         />
         <ParameterCard
           title="IBC Parameters"
           values={data?.IBC_Parameters?.[0]}
+          status={states.protocol.status}
         />
       </div>
       <div className="parameter-details-grid">
@@ -302,34 +371,19 @@ export function RewardsChart() {
 }
 
 function MarketMetrics() {
-  const [price, setPrice] = useState<{
-    namada?: { usd?: number; btc?: number; usd_market_cap?: number };
-  } | null>(null);
-  const [totalSupply, setTotalSupply] = useState(0);
-
-  useEffect(() => {
-    Promise.all([
-      fetch(
-        "https://api.coingecko.com/api/v3/simple/price?ids=namada&vs_currencies=usd,btc&include_market_cap=true",
-      ).then((response) => response.json()),
-      fetch(DATA_URL.namadaSupplyUrl).then((response) => response.json()),
-    ])
-      .then(([market, supply]) => {
-        const normalizedSupply = normalizeSupplyData(supply).records;
-        const latest = normalizedSupply[normalizedSupply.length - 1];
-        const namada = latest?.Total_Supply?.find(
-          (token: { id: string }) => token.id === "Namada",
-        );
-        setPrice(market);
-        setTotalSupply(namada?.totalSupply ? Number(namada.totalSupply) : 0);
-      })
-      .catch(() => {
-        setPrice(null);
-        setTotalSupply(0);
-      });
-  }, []);
-
+  const { states, retryFailed } = useIndependentSources(marketLoaders);
+  const price = states.price.data;
+  const supplyRows = states.supply.data ?? [];
+  const latest = supplyRows[supplyRows.length - 1];
+  const namada = latest?.Total_Supply.find((token) => token.id === "Namada");
+  const totalSupply = namada ? Number(namada.totalSupply) : 0;
   const usd = price?.namada?.usd;
+  const btc = price?.namada?.btc;
+  const isPriceLoading = states.price.status === "loading";
+  const isSupplyLoading = states.supply.status === "loading";
+  const hasFailures = [states.price, states.supply].some(
+    (state) => state.status === "error" || state.status === "stale",
+  );
   return (
     <section className="charts-workspace section-wrap">
       <div className="metrics-heading">
@@ -341,13 +395,28 @@ function MarketMetrics() {
           Price source: CoinGecko · supply source: Namada
         </span>
       </div>
+      {hasFailures && (
+        <p className="dashboard-error" role="status">
+          {states.price.status === "error" || states.price.status === "stale"
+            ? "Price data is unavailable. "
+            : ""}
+          {states.supply.status === "error" || states.supply.status === "stale"
+            ? "Supply data is unavailable. "
+            : ""}
+          <button type="button" onClick={retryFailed}>
+            Retry unavailable sources
+          </button>
+        </p>
+      )}
       <div className="metric-cards">
         <div>
           <span>Market cap</span>
           <b>
-            {usd && totalSupply
+            {typeof usd === "number" && Number.isFinite(usd) && totalSupply > 0
               ? `$${(usd * totalSupply).toLocaleString(undefined, { maximumFractionDigits: 0 })}`
-              : "Loading…"}
+              : isPriceLoading || isSupplyLoading
+                ? "Loading…"
+                : "Unavailable"}
           </b>
         </div>
         <div>
@@ -355,16 +424,30 @@ function MarketMetrics() {
           <b>
             {totalSupply
               ? `${totalSupply.toLocaleString(undefined, { maximumFractionDigits: 0 })} NAM`
-              : "Loading…"}
+              : isSupplyLoading
+                ? "Loading…"
+                : "Unavailable"}
           </b>
         </div>
         <div>
           <span>Market price (USD)</span>
-          <b>{usd ? `$${usd.toFixed(6)}` : "—"}</b>
+          <b>
+            {typeof usd === "number" && Number.isFinite(usd)
+              ? `$${usd.toFixed(6)}`
+              : isPriceLoading
+                ? "Loading…"
+                : "Unavailable"}
+          </b>
         </div>
         <div>
           <span>Market price (BTC)</span>
-          <b>{price?.namada?.btc ? price.namada.btc.toFixed(10) : "—"}</b>
+          <b>
+            {typeof btc === "number" && Number.isFinite(btc)
+              ? btc.toFixed(10)
+              : isPriceLoading
+                ? "Loading…"
+                : "Unavailable"}
+          </b>
         </div>
       </div>
     </section>
@@ -372,13 +455,12 @@ function MarketMetrics() {
 }
 
 function SourceChartsWorkspace() {
-  const { divChartRef, handleSaveToPng } = useExportDashboardAsPNG();
+  const { handleSaveToPng } = useExportDashboardAsPNG();
 
   return (
     <div className="source-charts-workspace">
       <MarketMetrics />
       <NamadaChart
-        divChartRef={divChartRef}
         handleSaveToPng={handleSaveToPng}
         showMetrics={false}
       />
@@ -412,6 +494,9 @@ function PaginatedGovernanceProposals() {
       : "loading";
   const [page, setPage] = useState(1);
   const [expandedId, setExpandedId] = useState<number | null>(null);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [typeFilter, setTypeFilter] = useState("all");
   const pageSize = 10;
 
   const hasGovernanceFailures = Object.values(states).some(
@@ -441,8 +526,50 @@ function PaginatedGovernanceProposals() {
     }
   }, [conflicts]);
 
-  const pageCount = Math.max(1, Math.ceil(proposals.length / pageSize));
-  const visible = proposals.slice((page - 1) * pageSize, page * pageSize);
+  const proposalTypes = useMemo(
+    () => [...new Set(proposals.map((proposal) => proposal.Type).filter((type): type is string => Boolean(type)))].sort(),
+    [proposals],
+  );
+  const filteredProposals = useMemo(() => {
+    const needle = search.trim().toLocaleLowerCase();
+    return proposals.filter((proposal) => {
+      const matchesSearch = !needle || [
+        proposal.id,
+        proposal.Content?.title,
+        proposal.Author,
+      ].some((value) => String(value ?? "").toLocaleLowerCase().includes(needle));
+      const matchesStatus =
+        statusFilter === "all" ||
+        classifyProposalStatus(proposal.Status).category === statusFilter;
+      const matchesType = typeFilter === "all" || proposal.Type === typeFilter;
+      return matchesSearch && matchesStatus && matchesType;
+    });
+  }, [proposals, search, statusFilter, typeFilter]);
+  useEffect(() => {
+    setPage(1);
+  }, [search, statusFilter, typeFilter]);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const proposalParam = new URLSearchParams(window.location.search).get("proposal");
+    const proposalId = proposalParam ? Number(proposalParam) : NaN;
+    if (!Number.isSafeInteger(proposalId)) return;
+    const matchingIndex = filteredProposals.findIndex((proposal) => proposal.id === proposalId);
+    if (matchingIndex >= 0) {
+      setPage(Math.floor(matchingIndex / pageSize) + 1);
+      setExpandedId(proposalId);
+    }
+  }, [filteredProposals]);
+  const pageCount = Math.max(1, Math.ceil(filteredProposals.length / pageSize));
+  const visible = filteredProposals.slice((page - 1) * pageSize, page * pageSize);
+  const toggleProposal = (id: number) => {
+    const nextId = expandedId === id ? null : id;
+    setExpandedId(nextId);
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    if (nextId === null) url.searchParams.delete("proposal");
+    else url.searchParams.set("proposal", String(nextId));
+    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+  };
   const epoch =
     liveSnapshot?.Last_committed_epoch ??
     Math.max(
@@ -465,12 +592,42 @@ function PaginatedGovernanceProposals() {
         <b>{epoch || "Loading…"}</b>
         <small>{sourceLabel}</small>
       </div>
+      <div className="proposal-filters">
+        <label>
+          Search proposals
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="ID, title, or author"
+          />
+        </label>
+        <label>
+          Status
+          <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+            <option value="all">All statuses</option>
+            <option value="active">Active</option>
+            <option value="pending">Pending</option>
+            <option value="completed">Completed</option>
+            <option value="rejected">Rejected</option>
+            <option value="unknown">Unknown</option>
+          </select>
+        </label>
+        <label>
+          Type
+          <select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)}>
+            <option value="all">All types</option>
+            {proposalTypes.map((type) => <option key={type} value={type}>{type}</option>)}
+          </select>
+        </label>
+      </div>
       <div className="proposals-table-wrap">
         <table className="proposals-table">
           <thead>
             <tr>
               <th>#</th>
               <th>ID</th>
+              <th>Title</th>
               <th>Type</th>
               <th>Author</th>
               <th>Start epoch</th>
@@ -487,17 +644,11 @@ function PaginatedGovernanceProposals() {
                   className={`proposal-table-row${expandedId === proposal.id ? " is-expanded" : ""}`}
                   tabIndex={0}
                   aria-expanded={expandedId === proposal.id}
-                  onClick={() =>
-                    setExpandedId((current) =>
-                      current === proposal.id ? null : proposal.id,
-                    )
-                  }
+                  onClick={() => toggleProposal(proposal.id)}
                   onKeyDown={(event) => {
                     if (event.key === "Enter" || event.key === " ") {
                       event.preventDefault();
-                      setExpandedId((current) =>
-                        current === proposal.id ? null : proposal.id,
-                      );
+                      toggleProposal(proposal.id);
                     }
                   }}
                 >
@@ -505,6 +656,7 @@ function PaginatedGovernanceProposals() {
                 <td>
                   <b>{proposal.id}</b>
                 </td>
+                <td>{proposal.Content?.title || "—"}</td>
                 <td>{proposal.Type}</td>
                 <td>
                   <code>{proposal.Author}</code>
@@ -516,7 +668,7 @@ function PaginatedGovernanceProposals() {
                 </tr>
                 {expandedId === proposal.id && (
                   <tr className="proposal-details-row">
-                    <td colSpan={8}>
+                    <td colSpan={9}>
                       <article className="proposal-details">
                         <div className="proposal-details-heading">
                           <div>
@@ -560,15 +712,15 @@ function PaginatedGovernanceProposals() {
             ))}
           </tbody>
         </table>
-        {!visible.length && (
+        {!visible.length && governanceSource === "loading" && !hasGovernanceFailures && (
           <p className="dashboard-loading">Loading proposal data…</p>
         )}
       </div>
-      {proposals.length > pageSize && (
+      {filteredProposals.length > pageSize && (
         <div className="pagination" aria-label="Proposal pagination">
           <span>
             Showing {(page - 1) * pageSize + 1}–
-            {Math.min(page * pageSize, proposals.length)} of {proposals.length}
+            {Math.min(page * pageSize, filteredProposals.length)} of {filteredProposals.length}
           </span>
           <div>
             <button
@@ -598,6 +750,7 @@ function PaginatedGovernanceProposals() {
 function ValidatorTable() {
   const { states, retry } = useIndependentSources(validatorLoaders);
   const validators = states.validators.data ?? [];
+  const validatorStatus = states.validators.status;
   const [expanded, setExpanded] = useState<string | null>(null);
   return (
     <section className="validator-directory section-wrap">
@@ -612,8 +765,9 @@ function ValidatorTable() {
         </span>
       </div>
       <div className="validator-table-wrap">
-        {states.validators.status === "error" && <p className="dashboard-error" role="status">Validator data is unavailable. <button type="button" onClick={() => void retry("validators")}>Retry</button></p>}
-        {states.validators.status === "empty" && <p className="participation-empty">No validators were returned.</p>}
+        {validatorStatus === "error" && <p className="dashboard-error" role="status">Validator data is unavailable. <button type="button" onClick={() => void retry("validators")}>Retry</button></p>}
+        {validatorStatus === "stale" && <p className="dashboard-error" role="status">Showing saved validator data; the latest refresh failed. <button type="button" onClick={() => void retry("validators")}>Retry</button></p>}
+        {validatorStatus === "empty" && <p className="participation-empty">No validators were returned.</p>}
         <table className="validator-table">
           <thead>
             <tr>
@@ -778,7 +932,7 @@ function ValidatorTable() {
             })}
           </tbody>
         </table>
-        {!validators.length && (
+        {validatorStatus === "loading" && !validators.length && (
           <p className="dashboard-loading">Loading validator data…</p>
         )}
       </div>
@@ -789,12 +943,27 @@ function ValidatorTable() {
 export default function Dashboard() {
   const [activeTab, setActiveTab] = useState("parameters");
   const [menuOpen, setMenuOpen] = useState(false);
+  const tabButtons = useRef(new Map<string, HTMLButtonElement>());
   const tabs = [
     { id: "parameters", label: "Protocol Parameters" },
     { id: "proposals", label: "Governance Proposals" },
     { id: "validator", label: "Validator" },
     { id: "charts", label: "Charts" },
   ];
+  const handleTabKeyDown = (
+    event: KeyboardEvent<HTMLButtonElement>,
+    value: string,
+  ) => {
+    const nextValue = getTabValueForKey(
+      value,
+      tabs.map((tab) => tab.id),
+      event.key,
+    );
+    if (!nextValue) return;
+    event.preventDefault();
+    setActiveTab(nextValue);
+    tabButtons.current.get(nextValue)?.focus();
+  };
   return (
     <div className="dashboard-page">
       <header className="site-header dashboard-header">
@@ -854,23 +1023,56 @@ export default function Dashboard() {
           </p>
         </div>
         <div className="dashboard-view" data-view={activeTab}>
-          <nav className="dashboard-tabs" aria-label="Dashboard sections">
+          <nav
+            className="dashboard-tabs"
+            role="tablist"
+            aria-label="Dashboard sections"
+            aria-orientation="horizontal"
+          >
             {tabs.map((tab) => (
               <button
                 key={tab.id}
+                ref={(element) => {
+                  if (element) tabButtons.current.set(tab.id, element);
+                  else tabButtons.current.delete(tab.id);
+                }}
+                id={`dashboard-tab-${tab.id}`}
+                type="button"
+                role="tab"
                 className={activeTab === tab.id ? "active" : ""}
                 onClick={() => setActiveTab(tab.id)}
                 aria-selected={activeTab === tab.id}
-                role="tab"
+                aria-controls={`dashboard-panel-${tab.id}`}
+                tabIndex={activeTab === tab.id ? 0 : -1}
+                onKeyDown={(event) => handleTabKeyDown(event, tab.id)}
               >
                 {tab.label}
               </button>
             ))}
           </nav>
-          {activeTab === "parameters" && <ProtocolParameters />}
-          {activeTab === "proposals" && <PaginatedGovernanceProposals />}
-          {activeTab === "validator" && <ValidatorTable />}
-          {activeTab === "charts" && <SourceChartsWorkspace />}
+          {tabs.map((tab) => (
+            <div
+              key={tab.id}
+              id={`dashboard-panel-${tab.id}`}
+              role="tabpanel"
+              aria-labelledby={`dashboard-tab-${tab.id}`}
+              tabIndex={0}
+              hidden={activeTab !== tab.id}
+            >
+              {activeTab === tab.id && tab.id === "parameters" && (
+                <ProtocolParameters />
+              )}
+              {activeTab === tab.id && tab.id === "proposals" && (
+                <PaginatedGovernanceProposals />
+              )}
+              {activeTab === tab.id && tab.id === "validator" && (
+                <ValidatorTable />
+              )}
+              {activeTab === tab.id && tab.id === "charts" && (
+                <SourceChartsWorkspace />
+              )}
+            </div>
+          ))}
         </div>
       </main>
     </div>

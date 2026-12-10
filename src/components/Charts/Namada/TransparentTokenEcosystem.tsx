@@ -2,15 +2,14 @@ import {
   Dispatch,
   RefObject,
   SetStateAction,
-  useEffect,
-  useState,
 } from "react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "../../UI/shadcn/card";
 
 import { useResponsiveFontSize } from "../../hooks/useResponsiveFontSize";
-import { DATA_URL } from "../../lib/chart/data-url";
-import { getNamadaSupply } from "../../lib/chart/helpers";
+import { useChartTabActive } from "../Tabs";
+import { useNamadaSupply } from "../../hooks/useNamadaSupply";
+import LoadingError from "../LoadingError";
 import { FlattenedTokenData } from "../../lib/chart/types";
 import { formatSupplyAmount } from "../../../lib/supply-format";
 import { Spinner } from "flowbite-react";
@@ -32,10 +31,9 @@ import {
   SelectValue,
 } from "../../UI/shadcn/select";
 
-import { NamadaRawData } from "../../lib/chart/types";
 
 type TransparentTokenEcosystemProps = {
-  divChartRef: RefObject<HTMLDivElement | null>;
+  exportRef: RefObject<HTMLDivElement | null>;
   selectedTokenId: string;
   setSelectedTokenId: Dispatch<SetStateAction<string>>;
 };
@@ -43,38 +41,12 @@ type TransparentTokenEcosystemProps = {
 export default function TransparentTokenEcosystem(
   props: TransparentTokenEcosystemProps
 ) {
-  const [rawData, setRawData] = useState<NamadaRawData[]>([]);
-  const [tokenIds, setTokenIds] = useState<string[]>([]);
-  const [loading, setLoading] = useState(true);
-
+  const isActive = useChartTabActive();
+  const { data: rawData, loading, error, retry } = useNamadaSupply(isActive);
+  const tokenIds = [...new Set(
+    rawData.flatMap((entry) => entry.Total_Supply.map((token) => token.id)),
+  )];
   const fontSize = useResponsiveFontSize();
-
-  useEffect(() => {
-    const controller = new AbortController();
-
-    async function fetchData() {
-      setLoading(true);
-      try {
-        const data = await getNamadaSupply(
-          DATA_URL.namadaSupplyUrl,
-          controller.signal
-        );
-        setRawData(data || []);
-
-        const availableTokenIds = [...new Set(
-          (data || []).flatMap((entry) => entry.Total_Supply.map((token) => token.id)),
-        )];
-        setTokenIds(availableTokenIds);
-      } catch (err) {
-        console.error("Failed to fetch namada data:", err);
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    fetchData();
-    return () => controller.abort();
-  }, []);
 
   const flattenedData: FlattenedTokenData[] = rawData.map((entry) => {
     const row: FlattenedTokenData = { Date: entry.Date };
@@ -106,7 +78,7 @@ export default function TransparentTokenEcosystem(
 
   return (
     <Card
-      ref={props.divChartRef}
+      ref={props.exportRef}
       className="shadow-sm border border-gray-200 dark:border-slate-700"
     >
       <CardHeader className="flex flex-col items-start gap-4 mb-12 lg:flex-row lg:items-center lg:gap-6">
@@ -151,8 +123,19 @@ export default function TransparentTokenEcosystem(
               <div className="flex justify-center items-center h-full">
                 <Spinner />
               </div>
+            ) : error ? (
+              <LoadingError message={error} onRetry={retry} />
             ) : (
-              <AreaChart data={chartData}>
+              <AreaChart
+                accessibilityLayer
+                title={
+                  props.selectedTokenId === "all"
+                    ? "Namada transparent token supply overview"
+                    : `${props.selectedTokenId} transparent supply history`
+                }
+                desc="Use the left and right arrow keys to inspect transparent supply values by date."
+                data={chartData}
+              >
                 <defs>
                   {activeTokenIds.map((id, index) => (
                     <linearGradient
