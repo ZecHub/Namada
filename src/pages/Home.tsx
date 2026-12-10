@@ -47,7 +47,16 @@ type HomeProtocol = {
 };
 
 const networkLoaders = {
-  supply: (signal: AbortSignal) => fetchJson<SupplyPoint[]>(supplyDataUrl, signal, (value): value is SupplyPoint[] => Array.isArray(value) && value.every((row) => row && typeof row === "object" && typeof row.Date === "string" && Array.isArray(row.Total_Supply))),
+  supply: async (signal: AbortSignal) => {
+    const data = await fetchJson<unknown[]>(
+      supplyDataUrl,
+      signal,
+      (value): value is unknown[] => Array.isArray(value),
+    );
+    const records = normalizeSupplyData(data).records;
+    if (!records.length) throw new Error("No valid supply records were returned");
+    return records;
+  },
   parameters: (signal: AbortSignal) => fetchJson<HomeProtocol[]>(DATA_URL.protocol_parametersUrl, signal, (value): value is HomeProtocol[] => Array.isArray(value) && value.every((row) => row && typeof row === "object")),
   validators: (signal: AbortSignal) => fetchJson<Validator[]>(DATA_URL.zechubUrl, signal, (value): value is Validator[] => Array.isArray(value) && value.every((row) => row && typeof row === "object")),
   proposals: async (signal: AbortSignal) => {
