@@ -56,12 +56,13 @@ const CryptoMetrics = ({ selectedCoin }: { selectedCoin: string }) => {
           transactions_24h: 0,
         });
 
+        const marketCap = Number(coinInfo.market_cap_usd);
+        const marketPrice = Number(coinInfo.market_price_usd);
         setCirculation(
-          Math.floor(
-            coinInfo.market_cap_usd
-              ? coinInfo.market_cap_usd / coinInfo.market_price_usd
-              : 0
-          )
+          Number.isFinite(marketCap) && marketCap > 0 &&
+            Number.isFinite(marketPrice) && marketPrice > 0
+            ? Math.floor(marketCap / marketPrice)
+            : null,
         );
       } catch (err) {
         console.error("Failed to fetch coin data:", err);
