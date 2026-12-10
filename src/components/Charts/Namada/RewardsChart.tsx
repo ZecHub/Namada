@@ -11,6 +11,8 @@ import {
 } from "../../UI/shadcn/select";
 
 import { DATA_URL } from "../../lib/chart/data-url";
+import { useChartTabActive } from "../Tabs";
+import { pollSequentially } from "../../../lib/polling";
 import {
   CategoryScale,
   Chart as ChartJS,
@@ -26,6 +28,7 @@ import "chartjs-adapter-date-fns";
 import { format, parse } from "date-fns";
 import { RefObject, useEffect, useState } from "react";
 import { Line } from "react-chartjs-2";
+import AccessibleChartTable from "../AccessibleChartTable";
 
 ChartJS.register(
   CategoryScale,
@@ -46,24 +49,26 @@ interface RewardData {
 }
 
 interface RewardChartProps {
-  divChartRef: RefObject<HTMLDivElement | null>;
+  exportRef: RefObject<HTMLDivElement | null>;
 }
 
 const RewardChart = (props: RewardChartProps) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [namadaRewards, setNamadaRewards] = useState<RewardData[]>([]);
+  const isActive = useChartTabActive();
   const [timeRange, setTimeRange] = useState<"7d" | "30d" | "90d" | "all">(
     "90d",
   );
 
   useEffect(() => {
-    const fetchRewards = async () => {
+    if (!isActive) return;
+    const fetchRewards = async (signal: AbortSignal) => {
       try {
         setLoading(true);
         setError(null);
 
-        const response = await fetch(DATA_URL.namadaRewardUrl);
+        const response = await fetch(DATA_URL.namadaRewardUrl, { signal });
 
         if (!response.ok) {
           throw new Error(`HTTP error! status: ${response.status}`);
@@ -77,22 +82,18 @@ const RewardChart = (props: RewardChartProps) => {
 
         setNamadaRewards(data);
       } catch (err) {
+        if (signal.aborted) return;
         console.error("Fetch error:", err);
         setError(
           err instanceof Error ? err.message : "Failed to load reward data",
         );
       } finally {
-        setLoading(false);
+        if (!signal.aborted) setLoading(false);
       }
     };
 
-    fetchRewards();
-
-    // Optional: Set up polling for live data
-    const interval = setInterval(fetchRewards, 300000); // 5 minutes
-
-    return () => clearInterval(interval);
-  }, []);
+    return pollSequentially(fetchRewards, 300000);
+  }, [isActive]);
 
   // Filter relative to the newest snapshot in the dataset. The JSON is an
   // archive and may lag behind today, so comparing it with the current clock
@@ -287,7 +288,7 @@ const RewardChart = (props: RewardChartProps) => {
 
   return (
       <div
-        ref={props.divChartRef}
+        ref={props.exportRef}
       className="source-reward-chart bg-white dark:bg-slate-900 px-4 py-6 imd:px-6 rounded-lg shadow-sm border border-gray-200 dark:border-slate-700"
       style={{ width: "100%" }}
     >
@@ -327,8 +328,24 @@ const RewardChart = (props: RewardChartProps) => {
       </div>
 
       <div className="w-full" style={{ height: "480px", position: "relative" }}>
-        <Line data={chartData} options={options} />
+        <Line
+          data={chartData}
+          options={options}
+          role="img"
+          aria-label={`Namada staking rewards, staked ratio, and inflation chart. ${filteredData.length} data points for the selected ${timeRange} range.`}
+          fallbackContent={<span>Chart of Namada staking rewards, staked ratio, and inflation over time.</span>}
+        />
       </div>
+      <AccessibleChartTable
+        caption={`Namada staking metrics for the selected ${timeRange} range`}
+        headers={["Date", "Staked ratio", "Annual staking rewards", "Inflation rate"]}
+        rows={filteredData.map((item) => [
+          item.Date,
+          `${(Number(item.Staked_Ratio) * 100).toFixed(2)}%`,
+          `${(Number(item.Annual_Staking_Rewards_Ratio) * 100).toFixed(2)}%`,
+          `${(Number(item.Inflation_Rate) * 100).toFixed(2)}%`,
+        ])}
+      />
       {/* <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="bg-blue-50 dark:bg-slate-800 p-4 rounded-lg">
           <h3 className="font-semibold text-blue-800">Current Staked Ratio</h3>
