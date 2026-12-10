@@ -385,6 +385,10 @@ function MarketMetrics() {
   const hasFailures = [states.price, states.supply].some(
     (state) => state.status === "error" || state.status === "stale",
   );
+  const supplyDate = latest?.Date ?? null;
+  // CoinGecko's market cap uses circulating supply; price x total supply is
+  // the fully diluted value, so show that separately instead of as "market cap".
+  const marketCap = price?.namada?.usd_market_cap;
   return (
     <section className="charts-workspace section-wrap">
       <div className="metrics-heading">
@@ -413,15 +417,23 @@ function MarketMetrics() {
         <div>
           <span>Market cap</span>
           <b>
-            {typeof usd === "number" && Number.isFinite(usd) && totalSupply > 0
-              ? `$${(usd * totalSupply).toLocaleString(undefined, { maximumFractionDigits: 0 })}`
-              : isPriceLoading || isSupplyLoading
+            {typeof marketCap === "number" && Number.isFinite(marketCap) && marketCap > 0
+              ? `$${marketCap.toLocaleString(undefined, { maximumFractionDigits: 0 })}`
+              : isPriceLoading
                 ? "Loading…"
                 : "Unavailable"}
           </b>
+          {usd && totalSupply ? (
+            <small>
+              Fully diluted: $
+              {(usd * totalSupply).toLocaleString(undefined, {
+                maximumFractionDigits: 0,
+              })}
+            </small>
+          ) : null}
         </div>
         <div>
-          <span>Circulation</span>
+          <span>Total supply</span>
           <b>
             {totalSupply
               ? `${totalSupply.toLocaleString(undefined, { maximumFractionDigits: 0 })} NAM`
@@ -429,6 +441,7 @@ function MarketMetrics() {
                 ? "Loading…"
                 : "Unavailable"}
           </b>
+          {supplyDate ? <small>Snapshot {supplyDate}</small> : null}
         </div>
         <div>
           <span>Market price (USD)</span>
