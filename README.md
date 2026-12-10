@@ -51,6 +51,52 @@ order:
 This protects future dataset updates without claiming that the current
 snapshots contain incorrect dashboard results.
 
+## Keyboard and chart access
+
+Dashboard sections and chart views use the tab pattern: focus a selected tab,
+then use the left/right arrow keys to move between tabs, or Home/End to jump to
+the first/last tab. Recharts supply views support arrow-key inspection of data
+points. Rewards and proposal charts expose a concise accessible description.
+Those canvas charts also provide their selected data as screen-reader tables.
+
+## Chart data loading
+
+Chart panels only fetch while their tab is active. Reward and proposal refreshes
+run sequentially and are aborted when the user leaves the tab, avoiding hidden
+panels continuing to poll in the background.
+
+## Governance proposal statuses
+
+Proposal badges use one shared mapping in `src/lib/proposal-status.ts`.
+Namada's on-chain lifecycle values `pending`, `on-going`, and `ended` map to
+Pending, Active, and Completed. The live indexer reports finalized outcomes as
+`executedPassed` and `executedRejected`; these map to Completed and Rejected.
+Historical `ended` records do not contain an outcome, so they remain Completed
+rather than implying a pass or rejection. Missing or unrecognized values map
+to Unknown and never receive active styling.
+
+The lifecycle names follow the [Namada proposal status enum](https://github.com/namada-net/namada/blob/main/crates/governance/src/utils.rs#L20-L35)
+and the [governance query documentation](https://docs.namada.net/users/query).
+Final outcome names are taken from the [Namada indexer proposal API](https://indexer.namada.net/api/v1/gov/proposal).
+
+## Namada supply history normalization
+
+All dashboard supply consumers use `normalizeSupplyData` from
+`src/lib/supply-normalization.ts`. It accepts only real `MM/DD/YYYY` dates,
+finite non-negative native NAM supply, and exactly one valid Namada total
+supply asset. An asset with missing or invalid numeric values is omitted from
+that record instead of being treated as zero; records without the required
+Namada values are rejected.
+
+Records are sorted oldest to newest. Duplicate dates are reduced to the record
+with the most valid asset entries; ties select the lexicographically smallest
+normalized record. This makes latest metrics and chart history independent of
+the order in which equal-date source rows arrive. The source currently contains
+multiple same-date rows, including three rows dated `05/23/2025` with different
+NAM supply values, so array position alone does not identify a unique daily
+snapshot.
+
+
 ## Learn More
 
 Check out [vite.dev](https://vite.dev/) to learn more about Vite.

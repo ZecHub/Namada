@@ -11,7 +11,9 @@ import {
   ShieldedTransactionDatum,
   ShieldedTxCount,
   SupplyData,
+  NamadaRawData,
 } from "./types";
+import { normalizeSupplyData } from "../../../lib/supply-normalization";
 
 export async function getBlockchainData(
   url: string,
@@ -215,25 +217,17 @@ export async function getDifficultyData(
 export async function getNamadaSupply(
   url: string,
   signal?: AbortSignal
-): Promise<any[]> {
-  try {
-    const res = await fetch(url, { signal });
-
-    if (!res.ok) {
-      console.warn(`Fetch failed: ${res.status} ${res.statusText}`);
-      return [];
-    }
-
-    const data: any[] = await res.json();
-    return data;
-  } catch (err: any) {
-    if (err.name === "AbortError") {
-      console.warn("Fetch aborted.");
-    } else {
-      console.error("Error fetching Namada supply:", err.message || err);
-    }
-    return [];
+): Promise<NamadaRawData[]> {
+  const response = await fetch(url, { signal });
+  if (!response.ok) {
+    throw new Error(`Namada supply request failed (${response.status})`);
   }
+
+  const data: unknown = await response.json();
+  if (!Array.isArray(data)) {
+    throw new Error("Namada supply response had an unexpected shape");
+  }
+  return normalizeSupplyData(data).records;
 }
 
 export async function fetchTransactionData(

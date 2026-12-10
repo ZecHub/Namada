@@ -1,6 +1,9 @@
 import React, { RefObject, useEffect, useState } from "react";
 import { Bar } from "react-chartjs-2";
+import AccessibleChartTable from "../AccessibleChartTable";
 import { DATA_URL } from "../../lib/chart/data-url";
+import { useChartTabActive } from "../Tabs";
+import { pollSequentially } from "../../../lib/polling";
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -21,23 +24,25 @@ ChartJS.register(
 );
 
 interface ProposalsChartProps {
-  divChartRef?: RefObject<HTMLDivElement | null>;
+  exportRef?: RefObject<HTMLDivElement | null>;
 }
 
 const ProposalsChart = (props: ProposalsChartProps) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [voteCounts, setVoteCounts] = useState<number[]>([]);
+  const isActive = useChartTabActive();
   const [timeRange, setTimeRange] = useState<"10" | "20" | "all">("all");
 
   useEffect(() => {
-    const fetchVoteCounts = async () => {
+    if (!isActive) return;
+    const fetchVoteCounts = async (signal: AbortSignal) => {
       try {
         setLoading(true);
         setError(null);
 
         // Replace with your actual DATA_URL.propAddressesCounts
-        const response = await fetch(DATA_URL.propAddressesCounts);
+        const response = await fetch(DATA_URL.propAddressesCounts, { signal });
 
         if (!response.ok) {
           throw new Error(`HTTP error! status: ${response.status}`);
@@ -51,22 +56,18 @@ const ProposalsChart = (props: ProposalsChartProps) => {
 
         setVoteCounts(data);
       } catch (err) {
+        if (signal.aborted) return;
         console.error("Fetch error:", err);
         setError(
           err instanceof Error ? err.message : "Failed to load vote data"
         );
       } finally {
-        setLoading(false);
+        if (!signal.aborted) setLoading(false);
       }
     };
 
-    fetchVoteCounts();
-
-    // Optional: Set up polling for live data
-    const interval = setInterval(fetchVoteCounts, 300000); // 5 minutes
-
-    return () => clearInterval(interval);
-  }, []);
+    return pollSequentially(fetchVoteCounts, 300000);
+  }, [isActive]);
 
   // Filter data based on time range
   const filteredData = (() => {
@@ -218,7 +219,7 @@ const ProposalsChart = (props: ProposalsChartProps) => {
 
   return (
     <div
-      ref={props.divChartRef}
+      ref={props.exportRef}
       className="source-proposals-chart bg-white dark:bg-slate-900 px-4 py-6 md:px-6 rounded-lg shadow-sm border border-gray-200 dark:border-slate-700"
       style={{ width: "100%" }}
     >
@@ -241,8 +242,19 @@ const ProposalsChart = (props: ProposalsChartProps) => {
       </div>
 
       <div className="w-full" style={{ height: "480px", position: "relative" }}>
-        <Bar data={chartData} options={options} />
+        <Bar
+          data={chartData}
+          options={options}
+          role="img"
+          aria-label={`Proposal voting participation chart showing address counts for ${filteredData.length} proposals.`}
+          fallbackContent={<span>Bar chart of addresses voting on Namada governance proposals.</span>}
+        />
       </div>
+      <AccessibleChartTable
+        caption="Address counts for Namada governance proposals"
+        headers={["Proposal index", "Addresses voted"]}
+        rows={filteredData.map((count, index) => [index + 1, count])}
+      />
 
       <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="bg-blue-50 dark:bg-slate-800 p-4 rounded-lg">
