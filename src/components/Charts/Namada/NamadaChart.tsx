@@ -5,7 +5,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "../../UI/shadcn/card";
 import { RefObject, useRef, useState } from "react";
 
 import { ErrorBoundary } from "../../ErrorBoundary/ErrorBoundary";
-import CryptoMetrics from "../../ShieldedPool/Metric";
 import ChartFooter from "../ChartFooter";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../Tabs";
 import RewardChart from "./RewardsChart";
@@ -46,12 +45,6 @@ function NamadaChart(props: NamadaChartProps) {
   return (
     <ErrorBoundary fallback="Failed to render Namada Chart">
       <div className="space-y-6">
-        {props.showMetrics !== false && (
-          <CryptoMetrics
-            selectedCoin={selectedTokenId === "all" ? "Namada" : selectedTokenId}
-          />
-        )}
-
         <Card className="shadow-sm border mt-8 border-gray-200 dark:border-slate-700">
           <CardHeader className="mb-4">
             <CardTitle className="text-xl">Analytics Charts</CardTitle>
