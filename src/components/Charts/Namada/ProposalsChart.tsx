@@ -50,7 +50,15 @@ const ProposalsChart = (props: ProposalsChartProps) => {
 
         const data: number[] = await response.json();
 
-        if (!Array.isArray(data)) {
+        if (
+          !Array.isArray(data) ||
+          !data.every(
+            (count) =>
+              typeof count === "number" &&
+              Number.isFinite(count) &&
+              count >= 0,
+          )
+        ) {
           throw new Error("Invalid data format");
         }
 
