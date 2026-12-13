@@ -54,13 +54,17 @@ export default function Countdown({
 
     let isMounted = true;
     fetch(DATA_URL.protocol_parametersUrl)
-      .then((res) => res.json())
+      .then((res) => {
+        if (!res.ok) throw new Error(`Request failed (${res.status})`);
+        return res.json();
+      })
       .then((data) => {
         if (!isMounted) return;
         const protocolParams = data?.[0]?.Protocol_Parameters?.[0];
         const minEpochDuration = protocolParams?.Min_epoch_duration; // e.g. "21600 seconds"
-        const epochSeconds = minEpochDuration
-          ? parseInt(minEpochDuration, 10)
+        const parsedEpochSeconds = Number.parseInt(minEpochDuration, 10);
+        const epochSeconds = Number.isFinite(parsedEpochSeconds) && parsedEpochSeconds > 0
+          ? parsedEpochSeconds
           : 21600;
         setResolvedTarget(calculateEpochTarget(epochSeconds));
       })
