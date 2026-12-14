@@ -51,3 +51,22 @@ test("calculateEpochTarget returns a future epoch boundary aligned to interval",
   assert.ok(targetDate.getTime() >= currentTimeMs);
   assert.equal(targetDate.getTime() % (epochDurationSeconds * 1000), 0);
 });
+
+test("calculateEpochTarget falls back to 6h when epochDurationSeconds is Infinity or non-positive", () => {
+  const currentTimeMs = 1700000000000;
+  for (const invalid of [Infinity, -Infinity, NaN, 0, -60]) {
+    const targetDate = calculateEpochTarget(invalid, currentTimeMs);
+    assert.ok(Number.isFinite(targetDate.getTime()));
+    assert.ok(targetDate.getTime() > currentTimeMs);
+    assert.equal(targetDate.getTime() % (21600 * 1000), 0);
+  }
+});
+
+test("calculateEpochTarget advances to the next epoch when currentTimeMs lands on an exact boundary", () => {
+  const epochDurationSeconds = 21600;
+  const boundaryMs = epochDurationSeconds * 1000 * 1000;
+  const targetDate = calculateEpochTarget(epochDurationSeconds, boundaryMs);
+
+  assert.equal(targetDate.getTime(), boundaryMs + epochDurationSeconds * 1000);
+  assert.equal(getTimeRemaining(targetDate, new Date(boundaryMs)).isExpired, false);
+});

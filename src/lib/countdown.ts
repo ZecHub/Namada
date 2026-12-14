@@ -30,7 +30,12 @@ export function calculateEpochTarget(
   epochDurationSeconds: number,
   currentTimeMs: number = Date.now()
 ): Date {
-  const durationMs = (epochDurationSeconds > 0 ? epochDurationSeconds : 21600) * 1000;
-  const nextEpochMs = Math.ceil(currentTimeMs / durationMs) * durationMs;
+  const validDurationSeconds =
+    Number.isFinite(epochDurationSeconds) && epochDurationSeconds > 0
+      ? epochDurationSeconds
+      : 21600;
+  const durationMs = validDurationSeconds * 1000;
+  const nowMs = Number.isFinite(currentTimeMs) ? currentTimeMs : Date.now();
+  const nextEpochMs = (Math.floor(nowMs / durationMs) + 1) * durationMs;
   return new Date(nextEpochMs);
 }
