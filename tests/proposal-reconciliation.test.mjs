@@ -214,3 +214,41 @@ test("fetches every proposal page and the live epoch from the Namada indexer", a
   assert.equal(current.latestProposalId, 2);
   assert.equal(current.snapshot.Proposal[0].Content.title, "Latest");
 });
+
+test("reconcileProposals rejects blank, null, or boolean proposal IDs instead of coercing to 0", () => {
+  const result = reconcileProposals([
+    source("summary", 1, 1283, [
+      { id: 0, Status: "ended", Content: { title: "Real Proposal 0" } },
+      { id: "", Status: "rejected", Content: { title: "Blank ID" } },
+      { Id: "   ", Status: "rejected", Content: { title: "Whitespace ID" } },
+      { id: null, Id: null, Status: "rejected" },
+      { id: false, Status: "rejected" },
+    ]),
+  ]);
+
+  assert.equal(result.proposals.length, 1);
+  assert.equal(result.proposals[0].id, 0);
+  assert.equal(result.proposals[0].Content.title, "Real Proposal 0");
+});
+
+test("normalizeIndexerProposal rejects blank, null, and non-integer IDs", () => {
+  assert.equal(normalizeIndexerProposal({ id: "" }), null);
+  assert.equal(normalizeIndexerProposal({ id: "   " }), null);
+  assert.equal(normalizeIndexerProposal({ id: null }), null);
+  assert.equal(normalizeIndexerProposal({ id: false }), null);
+  assert.equal(normalizeIndexerProposal({ id: 0 })?.id, 0);
+  assert.equal(normalizeIndexerProposal({ id: "7" })?.id, 7);
+});
+
+test("buildLiveGovernanceSnapshot rejects blank or null epoch instead of coercing to 0", () => {
+  for (const epoch of ["", "   ", null, false]) {
+    assert.throws(
+      () => buildLiveGovernanceSnapshot({ epoch }, []),
+      /invalid latest epoch/,
+    );
+  }
+  const zeroEpoch = buildLiveGovernanceSnapshot({ epoch: 0 }, [
+    { results: [{ id: 0 }], pagination: { page: 1, totalPages: 1, totalItems: 1 } },
+  ]);
+  assert.equal(zeroEpoch.snapshot.Last_committed_epoch, 0);
+});

@@ -81,11 +81,22 @@ function hasValue(value: unknown) {
   return value !== undefined && value !== null && value !== "";
 }
 
+function parseNonNegativeInt(value: unknown): number | null {
+  if (typeof value === "number") {
+    return Number.isSafeInteger(value) && value >= 0 ? value : null;
+  }
+  if (typeof value === "string" && /^\d+$/.test(value.trim())) {
+    const parsed = Number(value.trim());
+    return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : null;
+  }
+  return null;
+}
+
 function normalizeProposal(proposal: GovernanceProposal) {
   const rawId = proposal.id ?? proposal.Id;
-  const id = typeof rawId === "number" ? rawId : Number(rawId);
+  const id = parseNonNegativeInt(rawId);
 
-  if (!Number.isInteger(id) || id < 0) return null;
+  if (id === null) return null;
 
   const normalized = { ...proposal };
   delete normalized.Id;
@@ -291,8 +302,8 @@ function proposalContent(value: unknown): ProposalContent | undefined {
 export function normalizeIndexerProposal(
   row: NamadaIndexerProposal,
 ): NormalizedProposal | null {
-  const id = Number(row.id);
-  if (!Number.isInteger(id) || id < 0) return null;
+  const id = parseNonNegativeInt(row.id);
+  if (id === null) return null;
 
   let rawContent: unknown = row.content;
   if (typeof rawContent === "string") {
@@ -324,8 +335,8 @@ export function buildLiveGovernanceSnapshot(
   epochPayload: NamadaIndexerEpoch,
   proposalPages: NamadaIndexerProposalPage[],
 ): Omit<CurrentGovernance, "fetchedAt"> {
-  const epoch = Number(epochPayload?.epoch);
-  if (!Number.isInteger(epoch) || epoch < 0) {
+  const epoch = parseNonNegativeInt(epochPayload?.epoch);
+  if (epoch === null) {
     throw new Error("Namada indexer returned an invalid latest epoch");
   }
   if (!proposalPages.length) {
