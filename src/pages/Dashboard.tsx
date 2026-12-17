@@ -1021,6 +1021,9 @@ export default function Dashboard() {
           <a href="/learn#build" onClick={() => setMenuOpen(false)}>
             Build
           </a>
+          <a className="mobile-bounties" href="https://bounties.zechub.wiki" target="_blank" rel="noreferrer">
+            Bounties <ArrowUpRight size={15} />
+          </a>
           <a href="https://zechub.wiki" target="_blank" rel="noreferrer">
             ZecHub <ArrowUpRight size={13} />
           </a>
