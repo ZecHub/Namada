@@ -745,6 +745,9 @@ function PaginatedGovernanceProposals() {
         {!visible.length && governanceSource === "loading" && !hasGovernanceFailures && (
           <p className="dashboard-loading">Loading proposal data…</p>
         )}
+        {!visible.length && proposals.length > 0 && governanceSource !== "loading" && (
+          <p className="participation-empty">No proposals match the current filters.</p>
+        )}
       </div>
       {filteredProposals.length > pageSize && (
         <div className="pagination" aria-label="Proposal pagination">
