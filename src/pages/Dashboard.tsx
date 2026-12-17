@@ -663,7 +663,6 @@ function PaginatedGovernanceProposals() {
               <th>Start epoch</th>
               <th>End epoch</th>
               <th>Activation epoch</th>
-              <th>Status</th>
             </tr>
           </thead>
           <tbody>
@@ -849,11 +848,6 @@ function ValidatorTable() {
                         </span>
                       </td>
                       <td>
-                        <span className="status-pill">
-                          <i /> Active
-                        </span>
-                      </td>
-                      <td>
                         {validator.Commission
                           ? `${Number(validator.Commission) * 100}%`
                           : "—"}
@@ -892,7 +886,7 @@ function ValidatorTable() {
                   }
                   {isExpanded && (
                     <tr className="details-row" key={`${key}-details`}>
-                      <td colSpan={7}>
+                      <td colSpan={6}>
                         <div className="validator-details">
                           <div className="validator-identity">
                             <div className="detail-avatar">
