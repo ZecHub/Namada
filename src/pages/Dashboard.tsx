@@ -116,6 +116,12 @@ function formatParameter(value: unknown, key: string) {
     return `${value * 100}%`;
   return String(value ?? "—");
 }
+function formatCommission(value?: string) {
+  const commission = Number(value);
+  return value && Number.isFinite(commission)
+    ? `${commission * 100}%`
+    : "—";
+}
 function ParameterCard({
   title,
   values,
@@ -854,9 +860,7 @@ function ValidatorTable() {
                         </span>
                       </td>
                       <td>
-                        {validator.Commission
-                          ? `${Number(validator.Commission) * 100}%`
-                          : "—"}
+                        {formatCommission(validator.Commission)}
                       </td>
                       <td>{validator.Max_Change || "—"}</td>
                       <td>{validator.Epoch || "—"}</td>
@@ -937,7 +941,7 @@ function ValidatorTable() {
                             <div>
                               <h4>Staking details</h4>
                               <p>
-                                Commission: <b>{validator.Commission || "—"}</b>
+                                Commission: <b>{formatCommission(validator.Commission)}</b>
                               </p>
                               <p>
                                 Max change: <b>{validator.Max_Change || "—"}</b>
