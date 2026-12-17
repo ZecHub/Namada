@@ -106,12 +106,13 @@ export async function getLastUpdatedDate(
 export function getCommitUrlForTab(tabLabel: string): string {
   const urlMap: Record<string, string> = {
     "total supply": DATE_URL.namadaSupplyUrl,
-    "Shielded Supply": DATE_URL.namadaSupplyUrl,
-    "transparant supply": DATE_URL.namadaSupplyUrl,
+    "shielded supply": DATE_URL.namadaSupplyUrl,
+    "transparent supply": DATE_URL.namadaSupplyUrl,
     rewards: DATE_URL.namadaRewardUrl,
+    proposals: DATE_URL.proposalParticipationUrl,
   };
 
-  return urlMap[tabLabel] || DATE_URL.namadaSupplyUrl;
+  return urlMap[tabLabel.toLowerCase()] || DATE_URL.namadaSupplyUrl;
 }
 
 export async function getShieldedTxCount(
