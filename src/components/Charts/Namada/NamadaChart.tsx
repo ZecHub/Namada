@@ -34,6 +34,10 @@ function NamadaChart(props: NamadaChartProps) {
     rewards: rewardsRef,
     proposals: proposalsRef,
   };
+  const supplyTabs = ["total supply", "shielded supply", "transparent supply"];
+  const exportLabel = supplyTabs.includes(activeTab)
+    ? `${selectedTokenId}-${activeTab}`
+    : activeTab;
   const tabLabels = [
     "Total Supply",
     "Shielded Supply",
@@ -101,7 +105,7 @@ function NamadaChart(props: NamadaChartProps) {
                   </TabsContent>
 
                   <ChartFooter
-                    imgLabel={selectedTokenId}
+                    imgLabel={exportLabel}
                     handleSaveToPng={(label: string) =>
                       props.handleSaveToPng(chartRefs[activeTab]?.current ?? null, label)
                     }
