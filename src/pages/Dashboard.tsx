@@ -440,7 +440,7 @@ function MarketMetrics() {
           </b>
         </div>
         <div>
-          <span>Circulation</span>
+          <span>Total supply</span>
           <b>
             {totalSupply
               ? `${totalSupply.toLocaleString(undefined, { maximumFractionDigits: 0 })} NAM`
