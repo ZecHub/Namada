@@ -5,6 +5,8 @@ import {
   useMemo,
   useRef,
   useState,
+  type Dispatch,
+  type SetStateAction,
   type KeyboardEvent,
 } from "react";
 import {
@@ -512,7 +514,21 @@ const governanceLoaders = {
     ),
 };
 
-function PaginatedGovernanceProposals() {
+function PaginatedGovernanceProposals({
+  search,
+  setSearch,
+  statusFilter,
+  setStatusFilter,
+  typeFilter,
+  setTypeFilter,
+}: {
+  search: string;
+  setSearch: Dispatch<SetStateAction<string>>;
+  statusFilter: string;
+  setStatusFilter: Dispatch<SetStateAction<string>>;
+  typeFilter: string;
+  setTypeFilter: Dispatch<SetStateAction<string>>;
+}) {
   const { states, retryFailed } = useIndependentSources(governanceLoaders);
   const summarySnapshots = useMemo(() => states.summary.data ?? [], [states.summary.data]);
   const detailSnapshots = useMemo(() => states.details.data ?? [], [states.details.data]);
@@ -524,9 +540,6 @@ function PaginatedGovernanceProposals() {
       : "loading";
   const [page, setPage] = useState(1);
   const [expandedId, setExpandedId] = useState<number | null>(null);
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [typeFilter, setTypeFilter] = useState("all");
   const pageSize = 10;
 
   const hasGovernanceFailures = Object.values(states).some(
@@ -973,6 +986,9 @@ function ValidatorTable() {
 export default function Dashboard() {
   const [activeTab, setActiveTab] = useState("parameters");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [proposalSearch, setProposalSearch] = useState("");
+  const [proposalStatusFilter, setProposalStatusFilter] = useState("all");
+  const [proposalTypeFilter, setProposalTypeFilter] = useState("all");
   const tabButtons = useRef(new Map<string, HTMLButtonElement>());
   const tabs = [
     { id: "parameters", label: "Protocol Parameters" },
@@ -1093,7 +1109,14 @@ export default function Dashboard() {
                 <ProtocolParameters />
               )}
               {activeTab === tab.id && tab.id === "proposals" && (
-                <PaginatedGovernanceProposals />
+                <PaginatedGovernanceProposals
+                  search={proposalSearch}
+                  setSearch={setProposalSearch}
+                  statusFilter={proposalStatusFilter}
+                  setStatusFilter={setProposalStatusFilter}
+                  typeFilter={proposalTypeFilter}
+                  setTypeFilter={setProposalTypeFilter}
+                />
               )}
               {activeTab === tab.id && tab.id === "validator" && (
                 <ValidatorTable />
