@@ -973,7 +973,19 @@ function ValidatorTable() {
 export default function Dashboard() {
   const [activeTab, setActiveTab] = useState("parameters");
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
   const tabButtons = useRef(new Map<string, HTMLButtonElement>());
+  useEffect(() => {
+    if (!menuOpen) return;
+    const closeOnEscape = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMenuOpen(false);
+        menuButtonRef.current?.focus();
+      }
+    };
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [menuOpen]);
   const tabs = [
     { id: "parameters", label: "Protocol Parameters" },
     { id: "proposals", label: "Governance Proposals" },
@@ -1035,8 +1047,10 @@ export default function Dashboard() {
             Bounties <ArrowUpRight size={15} />
           </a>
           <button
+            ref={menuButtonRef}
             className="menu-button"
             aria-label={menuOpen ? "Close menu" : "Open menu"}
+            aria-expanded={menuOpen}
             onClick={() => setMenuOpen(!menuOpen)}
           >
             {menuOpen ? <X /> : <Menu />}
