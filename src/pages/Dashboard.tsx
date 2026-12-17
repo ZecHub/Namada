@@ -524,6 +524,7 @@ function PaginatedGovernanceProposals() {
       : "loading";
   const [page, setPage] = useState(1);
   const [expandedId, setExpandedId] = useState<number | null>(null);
+  const proposalLinkHandled = useRef(false);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [typeFilter, setTypeFilter] = useState("all");
@@ -580,15 +581,17 @@ function PaginatedGovernanceProposals() {
   }, [search, statusFilter, typeFilter]);
   useEffect(() => {
     if (typeof window === "undefined") return;
+    if (proposalLinkHandled.current || governanceSource === "loading") return;
     const proposalParam = new URLSearchParams(window.location.search).get("proposal");
     const proposalId = proposalParam ? Number(proposalParam) : NaN;
     if (!Number.isSafeInteger(proposalId)) return;
-    const matchingIndex = filteredProposals.findIndex((proposal) => proposal.id === proposalId);
+    proposalLinkHandled.current = true;
+    const matchingIndex = proposals.findIndex((proposal) => proposal.id === proposalId);
     if (matchingIndex >= 0) {
       setPage(Math.floor(matchingIndex / pageSize) + 1);
       setExpandedId(proposalId);
     }
-  }, [filteredProposals]);
+  }, [governanceSource, proposals]);
   const pageCount = Math.max(1, Math.ceil(filteredProposals.length / pageSize));
   const visible = filteredProposals.slice((page - 1) * pageSize, page * pageSize);
   const toggleProposal = (id: number) => {
@@ -971,7 +974,11 @@ function ValidatorTable() {
 }
 
 export default function Dashboard() {
-  const [activeTab, setActiveTab] = useState("parameters");
+  const [activeTab, setActiveTab] = useState(() =>
+    new URLSearchParams(window.location.search).has("proposal")
+      ? "proposals"
+      : "parameters",
+  );
   const [menuOpen, setMenuOpen] = useState(false);
   const tabButtons = useRef(new Map<string, HTMLButtonElement>());
   const tabs = [
