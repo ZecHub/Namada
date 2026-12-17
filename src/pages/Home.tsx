@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { ArrowUpRight, BookOpen, CheckCircle2, ChevronRight, Code2, Coins, ExternalLink, Github, Globe2, Menu, Search, Server, Shield, SlidersHorizontal, Sparkles, Vote, WalletCards, X } from "lucide-react";
 import { DATA_URL, DATE_URL } from "../components/lib/chart/data-url";
 import { safeHttpsUrl } from "../lib/safe-url";
@@ -90,7 +91,15 @@ export function NetworkDashboard() {
 function BarIcon() { return <span className="bar-icon"><i /><i /><i /></span>; }
 
 export default function Home() {
+  const location = useLocation();
   const [query, setQuery] = useState(""); const [category, setCategory] = useState("All guides"); const [menuOpen, setMenuOpen] = useState(false);
+  useEffect(() => {
+    if (!location.hash) return;
+    const frame = window.requestAnimationFrame(() => {
+      document.querySelector(location.hash)?.scrollIntoView();
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [location.hash, location.pathname]);
   const results = useMemo(() => guides.filter((guide) => { const text = `${guide.title} ${guide.description} ${guide.category} ${guide.tag}`.toLowerCase(); return (category === "All guides" || guide.category === category) && text.includes(query.toLowerCase()); }), [category, query]);
   return <div className="app-shell"><header className="site-header"><a className="brand" href="/learn#top" aria-label="Namada ZecHub learning hub"><span className="brand-mark"><Shield size={19} fill="currentColor" /></span><span>ZecHub <em>/</em> Namada</span></a><nav className={menuOpen ? "main-nav open" : "main-nav"} aria-label="Primary navigation"><a href="#learn" onClick={() => setMenuOpen(false)}>Learn</a><a href="/" onClick={() => setMenuOpen(false)}>Dashboard</a><a href="#participate" onClick={() => setMenuOpen(false)}>Participate</a><a href="#build" onClick={() => setMenuOpen(false)}>Build</a><a href="https://zechub.wiki" target="_blank" rel="noreferrer">ZecHub <ExternalLink size={13} /></a></nav><div className="header-actions"><a className="text-link" href="https://bounties.zechub.wiki" target="_blank" rel="noreferrer">Bounties <ArrowUpRight size={15} /></a><button className="menu-button" aria-label={menuOpen ? "Close menu" : "Open menu"} onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X /> : <Menu />}</button></div></header>
     <main id="top"><section className="hero"><div className="hero-grid" /><div className="hero-copy"><div className="eyebrow"><span className="pulse" /> Community-maintained learning hub</div><h1>Make privacy<br /><span>your default.</span></h1><p className="hero-lede">Everything you need to understand, use, secure, and build on Namada — curated by the ZecHub community.</p><div className="hero-actions"><a className="button primary" href="#learn">Start learning <ChevronRight size={17} /></a><a className="button secondary" href={officialDocs} target="_blank" rel="noreferrer">Read the docs <ArrowUpRight size={16} /></a></div></div><div className="hero-note"><span className="note-line" /><div><span>THE NAMADA PRIMITIVE</span><strong>Asset-agnostic<br />data protection.</strong><a href={`${officialDocs}/`} target="_blank" rel="noreferrer">Explore the protocol <ArrowUpRight size={14} /></a></div></div></section>
