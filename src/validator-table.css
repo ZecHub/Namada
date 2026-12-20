@@ -30,6 +30,9 @@
 }
 
 .validator-table-wrap {
+    position: relative;
+    width: 100%;
+    min-width: 0;
     overflow-x: auto;
     border: 1px solid #293a3b;
     border-radius: 5px;
