@@ -305,10 +305,10 @@ const RewardChart = (props: RewardChartProps) => {
             }}
           >
             <SelectTrigger className="w-48 border dark:border-slate-700">
-              <SelectValue placeholder="All Tokens" />
+              <SelectValue placeholder="All time" />
             </SelectTrigger>
             <SelectContent className="source-chart-select-content border dark:border-slate-700">
-              <SelectItem value="all">All Tokens</SelectItem>
+              <SelectItem value="all">All time</SelectItem>
               {[
                 { label: "Last 7 days", value: "7d" },
                 { label: "Last 30 days", value: "30d" },
