@@ -214,3 +214,24 @@ test("fetches every proposal page and the live epoch from the Namada indexer", a
   assert.equal(current.latestProposalId, 2);
   assert.equal(current.snapshot.Proposal[0].Content.title, "Latest");
 });
+
+test("snapshot rows keyed by Id come back with numeric id, newest first", () => {
+  const snapshots = [
+    {
+      Last_committed_epoch: 2663,
+      Proposal: [
+        { Id: 1, Type: "Default", Status: "ended" },
+        { Id: 2, Type: "Default", Status: "ended" },
+        { Id: 42, Type: "Default", Status: "ended" },
+      ],
+    },
+  ];
+  const { proposals } = reconcileProposals([
+    { name: "snapshot", authority: 1, snapshots },
+  ]);
+  assert.deepEqual(
+    proposals.map((proposal) => proposal.id),
+    [42, 2, 1],
+  );
+  assert.ok(proposals.every((proposal) => !("Id" in proposal)));
+});

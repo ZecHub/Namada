@@ -8,6 +8,8 @@ import { fetchJson, useIndependentSources } from "../lib/source-loader";
 import {
   fetchCurrentGovernance,
   NAMADA_INDEXER_BASE_URL,
+  reconcileProposals,
+  type ProposalSnapshot,
 } from "../lib/proposal-reconciliation";
 
 type Guide = { title: string; description: string; category: string; tag: string; href: string; source: string; icon: typeof BookOpen; featured?: boolean };
@@ -65,8 +67,8 @@ const networkLoaders = {
       return { source: "live" as const, rows: (current.snapshot.Proposal ?? []) as Proposal[] };
     } catch (error) {
       if (signal.aborted) throw error;
-      const snapshots = await fetchJson<{ Proposal?: Proposal[] }[]>(proposalDataUrl, signal, (value): value is { Proposal?: Proposal[] }[] => Array.isArray(value) && value.every((row) => row && typeof row === "object"));
-      return { source: "snapshot" as const, rows: snapshots.flatMap((row) => row.Proposal ?? []) };
+      const snapshots = await fetchJson<ProposalSnapshot[]>(proposalDataUrl, signal, (value): value is ProposalSnapshot[] => Array.isArray(value) && value.every((row) => row && typeof row === "object"));
+      return { source: "snapshot" as const, rows: reconcileProposals([{ name: "snapshot", authority: 1, snapshots }]).proposals as Proposal[] };
     }
   },
 };
