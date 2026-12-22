@@ -79,6 +79,15 @@ The lifecycle names follow the [Namada proposal status enum](https://github.com/
 and the [governance query documentation](https://docs.namada.net/users/query).
 Final outcome names are taken from the [Namada indexer proposal API](https://indexer.namada.net/api/v1/gov/proposal).
 
+## Troubleshooting centre
+
+The searchable knowledgebase is at `/learn/troubleshooting`. It groups checks by
+wallet, account, shielded sync, transfers, staking, governance, IBC, CLI, and
+network connectivity. Potential causes are explicitly presented as possibilities
+unless independently verifiable from the available symptom. Articles link to
+Namada's user documentation and avoid asking for secret key material. They are
+diagnostic guidance, not a substitute for checking the actual transaction state.
+
 ## Namada supply history normalization
 
 All dashboard supply consumers use `normalizeSupplyData` from
