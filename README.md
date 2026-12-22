@@ -2,6 +2,15 @@
 
 Governance and Network Metrics Dashboard
 
+## CLI command builder
+
+The read-only Namada CLI command builder is available at `/tools/cli-builder`.
+It generates only the epoch and transparent-balance queries documented by the
+Namada query guide. User-provided values are shell-quoted, and required fields
+must be present before a command can be copied. The page does not handle wallet
+secrets or sign transactions. Command coverage should be extended only after
+checking the current official CLI documentation.
+
 ## 🚀 Setup
 
 To set up the development environment, follow these steps:
