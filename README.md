@@ -97,6 +97,10 @@ NAM supply values, so array position alone does not identify a unique daily
 snapshot.
 
 
+## Namada protocol glossary
+
+Open `/learn/glossary` or the Protocol glossary card on `/learn` for a 35-term searchable quick reference. Entries are grouped into six categories, alphabetized, and include a beginner explanation, technical context, related terms, and an official documentation link. Search and category filtering are local; no external service is required.
+
 ## Learn More
 
 Check out [vite.dev](https://vite.dev/) to learn more about Vite.
