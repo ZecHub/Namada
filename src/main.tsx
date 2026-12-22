@@ -5,6 +5,7 @@ import './responsive.css'
 import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
 import GovernanceDashboard from './pages/Home';
 import Dashboard from './pages/Dashboard';
+import CliCommandBuilder from './pages/CliCommandBuilder';
 
 function RouteTitle() {
   const { pathname } = useLocation();
@@ -25,6 +26,7 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/" element={<Dashboard />} />
         <Route path="/learn" element={<GovernanceDashboard />} />
         <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/tools/cli-builder" element={<CliCommandBuilder />} />
       </Routes>
     </Router>
   </StrictMode>,
