@@ -96,6 +96,16 @@ multiple same-date rows, including three rows dated `05/23/2025` with different
 NAM supply values, so array position alone does not identify a unique daily
 snapshot.
 
+## MASP visualizer
+
+The educational visualizer at `/learn/masp-visualizer` explains a simplified
+shielded transfer lifecycle: note creation, commitments and the Merkle tree,
+proofs, nullifiers, network verification, and recipient wallet synchronization.
+Its data flow is illustrative only; it does not execute a prover, connect to a
+wallet, or submit a transaction. The explanation links to Namada shielded
+account documentation and the MASP implementation. It deliberately notes that
+wallet synchronization and network metadata may affect privacy.
+
 
 ## Learn More
 
