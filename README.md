@@ -97,6 +97,10 @@ NAM supply values, so array position alone does not identify a unique daily
 snapshot.
 
 
+## IBC asset route explorer
+
+Open `/learn/ibc-routes` or the IBC route explorer card on `/learn` to inspect denomination paths recorded in Proposal 8 from the local governance snapshot. The page parses proposal data at runtime, supports search and source-chain filtering, and links back to the proposal discussion and official IBC documentation. The proposal is marked ended; the explorer has no live channel or asset status feed and does not report availability. It must not be used as a current transfer route check.
+
 ## Learn More
 
 Check out [vite.dev](https://vite.dev/) to learn more about Vite.
